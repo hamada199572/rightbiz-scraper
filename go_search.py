@@ -1,54 +1,42 @@
 from browser import BrowserManager
-from config import LOCATION_KEYWORD, LOGGER, SELECTOR_KEYWORD, URL
+from config import (
+    LOAD_MORE_WAIT_SECONDS,
+    LOCATION_KEYWORD,
+    LOGGER,
+    MAX_LOAD_MORE_CLICKS,
+    MAX_LOAD_MORE_ERRORS,
+    SELECTOR_KEYWORD,
+    URL,
+)
 from parser import parser, save_to_jsonl
+
 
 if __name__ == "__main__":
     with BrowserManager(headless=False, guest=False) as sb:
         LOGGER.info("Initializing browser session...")
         sb.open(URL)
-        
+
         # حل الكابتشا إن وجدت
         sb.solve_captcha()
-        sb.sleep(3)
+        sb.sleep(2)
 
-        # -------------------------------------------------------------
-        # 1. التفاعل السريع والآمن مع بانر الكوكيز
-        # -------------------------------------------------------------
-        LOGGER.info("التحقق من وجود بانر الكوكيز والتفاعل معه...")
+        LOGGER.info("التفاعل السريع مع بانر الكوكيز...")
         try:
-            # إزالة timeout لعدم دعم الدالة له
-            if sb.is_element_visible("button#onetrust-accept-btn-handler"):
-                sb.safe_click("button#onetrust-accept-btn-handler")
-                LOGGER.info("تم النقر على بانر الكوكيز بنجاح.")
-            else:
-                LOGGER.info("بانر الكوكيز غير مرئي، جاري المتابعة...")
-        except Exception as e:
-            LOGGER.info(f"تم تجاوز بانر الكوكيز أو حدث خطأ: {e}")
-        
-        sb.sleep(1)
+            sb.click_if_visible("button#onetrust-accept-btn-handler")
+        except Exception:
+            pass
 
-        # -------------------------------------------------------------
-        # 2. التعامل مع نافذة التفضيلات المنبثقة (داخل الـ iframe)
-        # -------------------------------------------------------------
-        LOGGER.info("2. البحث عن نافذة التفضيلات (داخل الـ iframe)...")
+        LOGGER.info("التفاعل السريع مع نافذة التفضيلات داخل iframe...")
         try:
             sb.switch_to_frame("iframe")
-            if sb.is_element_visible(".iub-cmp-enable-btn"):
-                sb.safe_click(".iub-cmp-enable-btn")
-                LOGGER.info("تم النقر على Accept all داخل نافذة التفضيلات بنجاح.")
-                sb.sleep(1.5)
+            sb.click_if_visible(".iub-cmp-enable-btn")
             sb.switch_to_default_content()
-        except Exception as e:
-            LOGGER.info(f"نافذة التفضيلات لم تظهر أو تم تخطيها: {e}")
+        except Exception:
             sb.switch_to_default_content()
 
-        # -------------------------------------------------------------
-        # 3. تنفيذ البحث (القطاع والموقع)
-        # -------------------------------------------------------------
-        LOGGER.info("الشاشة نظيفة، البدء بخطوات البحث...")
+        LOGGER.info("البدء بخطوات البحث...")
         sb.sleep(1)
 
-        # إدخال القطاع وتثبيته بـ Enter
         LOGGER.info("إدخال القطاع...")
         sb.wait_for_element_visible("#sector-input", timeout=20)
         sb.click("#sector-input")
@@ -56,75 +44,85 @@ if __name__ == "__main__":
         sb.send_keys("#sector-input", "\n")
         sb.sleep(1)
 
-        # إدخال الموقع المستهدف
         LOGGER.info("إدخال الموقع...")
         sb.wait_for_element_visible("#location-input", timeout=20)
         sb.click("#location-input")
         sb.type("#location-input", LOCATION_KEYWORD.lower())
         sb.sleep(1)
 
-        # النقر على زر البحث
         LOGGER.info("النقر على زر البحث...")
         sb.wait_for_element_visible("#ga4_homepage_search_businesses_button", timeout=20)
         sb.click("#ga4_homepage_search_businesses_button")
-            
-        LOGGER.info("تم الانتقال لصفحة النتائج بنجاح.")
-
-        # -------------------------------------------------------------
-        # 4. حلقة السكرول والضغط المستمر على "See More" حتى النهاية
-        # -------------------------------------------------------------
-        LOGGER.info("البدء في عملية السكرول والتحميل الإضافي لجميع الصفحات...")
+        LOGGER.info("تم الانتقال لصفحة النتائج.")
         sb.sleep(3)
 
+        LOGGER.info("تحميل النتائج الإضافية...")
         click_count = 0
-        max_attempts = 30
-        combined_selector = (
-            "li.content__body__item, .franchise-item, a.commercial-item"
-        )
+        consecutive_errors = 0
+        combined_selector = "li.content__body__item, .franchise-item, a.commercial-item"
 
-        while click_count < max_attempts:
-            current_count = len(sb.find_elements(combined_selector))
-            LOGGER.info(f"العدد الحالي المكتشف للإعلانات: {current_count}")
-
-            sb.execute_script("window.scrollTo(0, document.body.scrollHeight);")
-            sb.sleep(2)
-
+        while (
+            click_count < MAX_LOAD_MORE_CLICKS
+            and consecutive_errors < MAX_LOAD_MORE_ERRORS
+        ):
             try:
-                # التحقق المباشر بدون timeout
-                if sb.is_element_visible("#load-more"):
-                    sb.scroll_to("#load-more")
-                    element = sb.find_element("#load-more")
-                    
-                    if element and element.is_displayed():
-                        LOGGER.info(f"النقر على زر See More (محاولة رقم {click_count + 1})...")
-                        sb.js_click("#load-more")
-                        click_count += 1
-                        sb.sleep(4)
-                        
-                        new_count = len(sb.find_elements(combined_selector))
-                        if new_count == current_count:
-                            LOGGER.info("توقف زيادة العناصر، تم الوصول للنهاية الفعلية للنتائج.")
-                            break
-                    else:
-                        LOGGER.info("زر See More غير ظاهر أو غير متاح.")
-                        break
-                else:
-                    LOGGER.info("اختفى زر #load-more نهائياً، تم جلب كافة الصفحات والنتائج.")
+                # التعامل الفعال مع نافذة التنبيهات المنبثقة عبر الكلاس الفريد لزر الإغلاق
+                try:
+                    if sb.is_element_visible("a.listing-alert-popup-no-thanks"):
+                        LOGGER.info("تم رصد نافذة التنبيهات المنبثقة، جاري النقر على زر (No thanks)...")
+                        sb.click("a.listing-alert-popup-no-thanks")
+                        LOGGER.info("تم إغلاق النافذة المنبثقة بنجاح واستكمال العمل.")
+                        sb.sleep(1)
+                except Exception as popup_err:
+                    LOGGER.debug(f"ملاحظة بخصوص النافذة المنبثقة: {popup_err}")
+                # التحقق أولاً من وجود زر See More وظهوره قبل إجراء أي سكرول
+                if not sb.is_element_present("#load-more") or not sb.is_element_visible("#load-more"):
+                    LOGGER.info("زر See More غير موجود أو غير ظاهر؛ انتهى التحميل.")
                     break
+
+                current_count = len(sb.find_elements(combined_selector))
+                LOGGER.info("عدد الإعلانات المكتشفة حاليًا: %s", current_count)
+
+                sb.scroll_to("#load-more")
+                sb.sleep(1)
+
+                LOGGER.info("النقر على See More (%s/%s)...", click_count + 1, MAX_LOAD_MORE_CLICKS)
+                sb.js_click("#load-more")
+                click_count += 1
+
+                new_count = current_count
+                for _ in range(LOAD_MORE_WAIT_SECONDS):
+                    sb.sleep(1)
+                    new_count = len(sb.find_elements(combined_selector))
+                    if new_count > current_count:
+                        break
+                    if not sb.is_element_present("#load-more") or not sb.is_element_visible("#load-more"):
+                        break
+
+                if new_count <= current_count:
+                    LOGGER.info("لم تظهر إعلانات جديدة بعد الانتظار؛ انتهى التحميل.")
+                    break
+
+                consecutive_errors = 0
             except Exception as e:
-                LOGGER.info(f"حدث استثناء مؤقت أثناء حلقة التحميل، جاري إعادة المحاولة: {e}")
-                sb.sleep(2)
-                continue
+                consecutive_errors += 1
+                LOGGER.warning(
+                    "خطأ أثناء تحميل النتائج (%s/%s): %s",
+                    consecutive_errors,
+                    MAX_LOAD_MORE_ERRORS,
+                    e,
+                )
+                if consecutive_errors < MAX_LOAD_MORE_ERRORS:
+                    sb.sleep(2)
 
-        LOGGER.info(f"اكتملت عملية التحميل بنجاح. إجمالي الضغطات: {click_count}")
+        if consecutive_errors >= MAX_LOAD_MORE_ERRORS:
+            LOGGER.error("توقف التحميل بعد بلوغ حد الأخطاء المتتالية.")
+        LOGGER.info("اكتمل التحميل. عدد النقرات الناجحة: %s", click_count)
 
-        # -------------------------------------------------------------
-        # 5. استدعاء دالة تحليل واستخراج البيانات وتخزينها
-        # -------------------------------------------------------------
-        LOGGER.info("استدعاء دالة الـ Parser لاستخراج البيانات...")
+        LOGGER.info("تحليل الإعلانات...")
         extracted_data = parser(sb)
-        LOGGER.info(f"إجمالي البيانات المستخرجة والمرجعة: {len(extracted_data)}")
+        LOGGER.info("إجمالي السجلات المستخرجة بعد إزالة التكرار: %s", len(extracted_data))
         if not save_to_jsonl(extracted_data):
-            LOGGER.error("Could not save the extracted results.")
-
-        input("انتهى التنفيذ بالكامل. اضغط Enter للإغلاق...")
+            LOGGER.error("تعذر حفظ النتائج.")
+            raise SystemExit(1)
+        input("enter to close")
