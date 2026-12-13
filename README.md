@@ -1,83 +1,67 @@
-# RightBiz Scraper
+# RightBiz Listing Scraper
 
-**English** | [العربية](#rightbiz-scraper-بالعربية)
+## Client overview
 
-A small Python script that searches RightBiz, loads more listings, extracts listing details, removes duplicates, and saves the results as JSON Lines (JSONL).
+This tool automates a RightBiz search and collects business listings into a structured file. It is intended to reduce repetitive browsing and make search results easier to review or process in another system.
+
+## The problem
+
+Collecting listings manually takes time, and search results may include several listing formats, additional results loaded only after interaction, and repeated entries. Those differences make it difficult to gather consistent data in one place.
+
+## The solution
+
+The script opens RightBiz in a controlled Chrome session, enters the configured sector and location, and visits the results page. It handles common cookie and alert pop-ups, then loads additional results while they remain available. It extracts standard business, franchise, and commercial listing cards, normalizes listing links, removes duplicates, and writes one JSON object per line to `rightbiz_results.jsonl`.
+
+The output includes fields available on each listing card, such as category, title, price or investment, location, description, and URL. Some fields can be empty when RightBiz does not provide them for a particular listing type.
+
+## Challenges addressed
+
+- **Different listing layouts:** Standard, franchise, and commercial listings use different page structures. The parser handles each format separately.
+- **Results loaded on demand:** More listings appear after pressing **See More**. The scraper waits for the listing count to increase and stops when the button disappears, no new results arrive, or configured safety limits are reached.
+- **Pop-ups and consent prompts:** The browser flow attempts to dismiss the cookie banner and common listing alert prompt so they do not block the search.
+- **Duplicate and incomplete data:** Results are deduplicated by URL, with a fallback key when a URL is unavailable. Missing text values are saved as empty strings, and unusable cards without a title and URL are skipped.
+- **Safer output writing:** Results are first written to a temporary file and then moved into place, reducing the chance of leaving a partially written output file.
+- **Site changes and access prompts:** The automation relies on RightBiz page selectors and the site layout. If these change, the selectors may need updating. CAPTCHA handling is attempted through SeleniumBase, but successful resolution is not guaranteed; a prompt may require manual attention.
 
 ## Requirements
 
 - Python 3
 - Google Chrome
-- Internet connection
+- Internet access to RightBiz
+- Dependencies listed in `requirements.txt`
 
-## Setup
-
-Run these commands in PowerShell from the project folder:
+Install the dependencies once from the project folder:
 
 ```powershell
-py -m venv venv
-.\venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
 ## Configure and run
 
-Edit `SELECTOR_KEYWORD` and `LOCATION_KEYWORD` in `config.py`. The same file contains the limit for loading more results.
+Set `SELECTOR_KEYWORD` and `LOCATION_KEYWORD` in `config.py` to choose the search sector and location. The same file sets the maximum number of **See More** clicks, the consecutive-error limit, and the wait time for new results.
+
+Run the scraper with this single command from the project folder:
 
 ```powershell
 python go_search.py
 ```
 
-The script opens a browser window and saves results to `rightbiz_results.jsonl` in the project folder. Each line contains one listing. A new run replaces the previous results file. Press Enter when prompted to close the script.
+The browser opens in a visible window. When collection finishes, the script saves `rightbiz_results.jsonl` in the project folder and waits for Enter before closing. Each output line is a standalone JSON record. A new run replaces the previous results file, including when no listings are found.
 
-If a CAPTCHA appears, the script calls SeleniumBase's `solve_captcha()` method.
+## Screenshots
+
+The script saves screenshots during each run in a timestamped folder under `screenshots/`. These sample images show the browser and results during a run:
+
+![RightBiz page after launch](docs/screenshots/homepage.png)
+
+![RightBiz search results](docs/screenshots/search-results.png)
+
+![Additional listings after loading more results](docs/screenshots/additional-results.png)
 
 ## Project files
 
-- `go_search.py` — runs the search and loads results.
-- `browser.py` — opens and closes the SeleniumBase browser session.
-- `parser.py` — extracts listing fields, removes duplicates, and writes JSONL.
-- `config.py` — search terms and loading limits.
-- `requirements.txt` — Python dependencies.
-
----
-
-## RightBiz Scraper بالعربية
-
-سكربت Python بسيط يبحث في موقع RightBiz، ويحمّل المزيد من الإعلانات، ويستخرج بياناتها، ويحذف المكرر، ثم يحفظ النتائج بصيغة JSONL.
-
-### المتطلبات
-
-- Python 3
-- متصفح Google Chrome
-- اتصال بالإنترنت
-
-### الإعداد
-
-نفّذ الأوامر التالية في PowerShell من مجلد المشروع:
-
-```powershell
-py -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-### ضبط البحث والتشغيل
-
-عدّل `SELECTOR_KEYWORD` و`LOCATION_KEYWORD` في ملف `config.py`. يحتوي الملف نفسه أيضًا على الحد الأقصى لتحميل المزيد من النتائج.
-
-```powershell
-python go_search.py
-```
-
-يفتح السكربت نافذة متصفح ويحفظ النتائج في `rightbiz_results.jsonl` داخل مجلد المشروع، ويحتوي كل سطر على إعلان واحد. يستبدل كل تشغيل ملف النتائج السابق. اضغط Enter عند ظهور الطلب لإغلاق السكربت.
-
-إذا ظهرت CAPTCHA، يستدعي السكربت الدالة `solve_captcha()` من SeleniumBase.
-
-### ملفات المشروع
-
-- `go_search.py` — ينفّذ البحث ويحمّل النتائج.
-- `browser.py` — يفتح جلسة متصفح SeleniumBase ويغلقها.
-- `parser.py` — يستخرج بيانات الإعلانات ويحذف المكرر ويحفظ النتائج بصيغة JSONL.
-- `config.py` — كلمات البحث وحدود التحميل.
-- `requirements.txt` — مكتبات Python المطلوبة.
+- `go_search.py` — coordinates the search, result loading, parsing, and save operation.
+- `browser.py` — manages the SeleniumBase browser session.
+- `parser.py` — extracts listing data, removes duplicates, and writes JSONL output.
+- `config.py` — holds the search terms and loading limits.
+- `requirements.txt` — lists Python dependencies.

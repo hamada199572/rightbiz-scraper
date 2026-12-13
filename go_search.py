@@ -1,3 +1,6 @@
+from datetime import datetime
+from pathlib import Path
+
 from browser import BrowserManager
 from config import (
     LOAD_MORE_WAIT_SECONDS,
@@ -11,13 +14,27 @@ from config import (
 from parser import parser, save_to_jsonl
 
 
+def save_screenshot(sb, screenshot_dir, filename):
+    screenshot_path = screenshot_dir / filename
+    try:
+        sb.save_screenshot(filename, folder=str(screenshot_dir))
+    except Exception:
+        LOGGER.exception("تعذر حفظ لقطة الشاشة: %s", screenshot_path)
+    else:
+        LOGGER.info("تم حفظ لقطة الشاشة: %s", screenshot_path)
+
+
 if __name__ == "__main__":
+    screenshot_dir = Path("screenshots") / datetime.now().strftime("%Y%m%d_%H%M%S")
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+
     with BrowserManager(headless=False, guest=False) as sb:
         LOGGER.info("Initializing browser session...")
         sb.open(URL)
 
         # حل الكابتشا إن وجدت
         sb.solve_captcha()
+        save_screenshot(sb, screenshot_dir, "00-search-form.png")
         sb.sleep(2)
 
         LOGGER.info("التفاعل السريع مع بانر الكوكيز...")
@@ -33,6 +50,8 @@ if __name__ == "__main__":
             sb.switch_to_default_content()
         except Exception:
             sb.switch_to_default_content()
+
+        save_screenshot(sb, screenshot_dir, "01-homepage.png")
 
         LOGGER.info("البدء بخطوات البحث...")
         sb.sleep(1)
@@ -50,11 +69,14 @@ if __name__ == "__main__":
         sb.type("#location-input", LOCATION_KEYWORD.lower())
         sb.sleep(1)
 
+        save_screenshot(sb, screenshot_dir, "02-search-form.png")
+
         LOGGER.info("النقر على زر البحث...")
         sb.wait_for_element_visible("#ga4_homepage_search_businesses_button", timeout=20)
         sb.click("#ga4_homepage_search_businesses_button")
         LOGGER.info("تم الانتقال لصفحة النتائج.")
         sb.sleep(3)
+        save_screenshot(sb, screenshot_dir, "03-search-results.png")
 
         LOGGER.info("تحميل النتائج الإضافية...")
         click_count = 0
@@ -103,6 +125,11 @@ if __name__ == "__main__":
                     LOGGER.info("لم تظهر إعلانات جديدة بعد الانتظار؛ انتهى التحميل.")
                     break
 
+                save_screenshot(
+                    sb,
+                    screenshot_dir,
+                    "results-after-load-%02d.png" % click_count,
+                )
                 consecutive_errors = 0
             except Exception as e:
                 consecutive_errors += 1
