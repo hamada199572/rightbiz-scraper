@@ -11,6 +11,7 @@ from config import (
     SELECTOR_KEYWORD,
     URL,
 )
+from excel_export import save_to_xlsx
 from parser import parser, save_to_jsonl
 
 
@@ -151,5 +152,8 @@ if __name__ == "__main__":
         LOGGER.info("إجمالي السجلات المستخرجة بعد إزالة التكرار: %s", len(extracted_data))
         if not save_to_jsonl(extracted_data):
             LOGGER.error("تعذر حفظ النتائج.")
+            raise SystemExit(1)
+        if not save_to_xlsx(extracted_data):
+            LOGGER.error("تعذر حفظ ملف Excel.")
             raise SystemExit(1)
         input("enter to close")

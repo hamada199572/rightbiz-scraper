@@ -12,7 +12,9 @@ Collecting listings manually takes time, and search results may include several 
 
 The script opens RightBiz in a controlled Chrome session, enters the configured sector and location, and visits the results page. It handles common cookie and alert pop-ups, then loads additional results while they remain available. It extracts standard business, franchise, and commercial listing cards, normalizes listing links, removes duplicates, and writes one JSON object per line to `rightbiz_results.jsonl`.
 
-The output includes fields available on each listing card, such as category, title, price or investment, location, description, and URL. Some fields can be empty when RightBiz does not provide them for a particular listing type.
+The output includes fields available on each listing card, such as category, title, price or investment, location, description, and URL. Some fields can be empty when RightBiz does not provide them for a particular listing type. Each run writes both `rightbiz_results.jsonl` and a formatted `rightbiz_results.xlsx` workbook.
+
+The Excel workbook has an **All Listings** sheet, category sheets, and location-derived city sheets. It includes a normalized GBP asking-price column and formulas for the average asking price and price difference among comparable listings with the same postcode on each sheet. Listings with missing or ambiguous prices are excluded from these calculations. The comparison is descriptive only; the scraper does not collect revenue, rent, or other data needed to estimate investment return. Category and city tabs reflect the fields found in the collected listings.
 
 ## Challenges addressed
 
@@ -46,17 +48,33 @@ Run the scraper with this single command from the project folder:
 python go_search.py
 ```
 
-The browser opens in a visible window. When collection finishes, the script saves `rightbiz_results.jsonl` in the project folder and waits for Enter before closing. Each output line is a standalone JSON record. A new run replaces the previous results file, including when no listings are found.
+The browser opens in a visible window. When collection finishes, the script saves `rightbiz_results.jsonl` and `rightbiz_results.xlsx` in the project folder, then waits for Enter before closing. Each JSONL line is a standalone JSON record. A new run replaces the previous result files, including when no listings are found.
 
 ## Screenshots
 
-The script saves screenshots during each run in a timestamped folder under `screenshots/`. These sample images show the browser and results during a run:
+The script saves screenshots during each run in a timestamped folder under `screenshots/`. The following documentation images show the search form, homepage, results, and additional listings:
 
-![RightBiz page after launch](docs/screenshots/homepage.png)
+### Search form
+
+![Search form before starting a RightBiz search](docs/screenshots/00-search-form.png)
+
+### Homepage
+
+![RightBiz homepage](docs/screenshots/homepage.png)
+
+### Search results
 
 ![RightBiz search results](docs/screenshots/search-results.png)
 
-![Additional listings after loading more results](docs/screenshots/additional-results.png)
+### Additional results
+
+![Additional listings loaded from RightBiz](docs/screenshots/additional-results.png)
+
+### More screenshots
+
+![RightBiz screenshot captured on December 13, 2026 at 21:36:34](docs/screenshots/Screenshot%202026-12-13%20213634.png)
+
+![RightBiz screenshot captured on December 13, 2026 at 21:37:05](docs/screenshots/Screenshot%202026-12-13%20213705.png)
 
 ## Project files
 
